@@ -1,7 +1,9 @@
 from collections import defaultdict
+from pathlib import Path
 from typing import Sequence
 from librarian.entities.book import Book
 from librarian.database.library import Library
+from librarian.settings import Settings
 from librarian.inference.book import (
     is_table_of_contents,
     extract_toc_entries,
@@ -15,8 +17,8 @@ WORDS_PER_PAGE = 400  # conservative technical average
 
 
 class Librarian:
-    def __init__(self, library: Library = Library()):
-        self.library = library
+    def __init__(self, library: Library | None = None):
+        self.library = library if library is not None else Library()
 
     # ---------- Database ----------
     def initialise_library(self) -> None:
@@ -68,14 +70,13 @@ class Librarian:
     
     def _ingest_subjects(self, book_id: int) -> None:
         for toc_id, heading, _ in self.library.get_toc_entries(book_id):
-            for name in infer_subjects(heading):
+            for name in dict.fromkeys(infer_subjects(heading)):
                 subject = self.library.get_or_create_subject(name)
                 if subject:
                     self.library.link_heading_to_subject(
                         toc_id,
                         subject.subject_id,
                     )
-                    return
 
     # ---------- User-facing ----------
 
@@ -91,7 +92,7 @@ class Librarian:
         missing = interpretation.get("missing_subjects", [])
 
         plan =  self._render_plan(matched, missing)  
-        return self._consolidate_plan(query, plan, subjects=str(matched[1]))
+        return self._consolidate_plan(query, plan, subjects=matched)
 
     # ---------- Helpers ----------
 
@@ -108,9 +109,9 @@ class Librarian:
             subjects,
         )
 
-        open("output/final/curriculum_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".md", "w").write(agent_response)
+        path = self._write_output("final", agent_response)
 
-        return print("Reading list can be found in output/ directory.")
+        return print(f"Reading list saved to {path}")
         
 
     def _render_plan(
@@ -141,7 +142,7 @@ class Librarian:
                 sections.sort(key=lambda x: x[1])
                 ranges = self._merge_pages(sections)
 
-                lines.append(f"###{book}")
+                lines.append(f"### {book}")
                 for start, end, headings in ranges:
                     minutes = self._estimate_time(start, end)
                     label = f"p. {start}" if start == end else f"pp. {start}–{end}"
@@ -155,10 +156,18 @@ class Librarian:
             for name in missing_subjects:
                 lines.append(f"- {name}")
         plan = "\n".join(lines)
-        open("output/raw/curriculum_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".md", "w").write(plan)
-        print("Raw reading plan saved to output/ directory.")
+        path = self._write_output("raw", plan)
+        print(f"Raw reading plan saved to {path}")
         return plan
     
+    def _write_output(self, subdir: str, text: str) -> Path:
+        directory = Settings().output_dir / subdir
+        directory.mkdir(parents=True, exist_ok=True)
+        name = f"curriculum_{datetime.now():%Y%m%d_%H%M%S}.md"
+        path = directory / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
     def _merge_pages(
         self,
         sections: list[tuple[str, int]],

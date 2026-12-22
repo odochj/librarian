@@ -5,6 +5,7 @@ from librarian.llm.config import (
     MODEL,
     TEMPERATURE,
     TOP_P,
+    NUM_CTX,
     TIMEOUT
 )
 
@@ -21,8 +22,11 @@ class Agent:
         payload = {
             "model": self.model,
             "prompt": prompt,
-            "temperature": TEMPERATURE,
-            "top_p": TOP_P,
+            "options": {
+                "temperature": TEMPERATURE,
+                "top_p": TOP_P,
+                "num_ctx": NUM_CTX,
+            },
             "stream": False,
         }
     # else:
