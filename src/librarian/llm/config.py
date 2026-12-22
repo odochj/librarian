@@ -1,11 +1,13 @@
 from dotenv import load_dotenv
 import os
 
-load_dotenv()
-BASE_URL = os.getenv("BASE_URL")
-GENERATE_ENDPOINT = os.getenv("ENDPOINT")
+from librarian.settings import Settings
 
-MODEL = os.getenv("MODEL")
+load_dotenv()
+BASE_URL = Settings().llm_base_url
+GENERATE_ENDPOINT = os.getenv("ENDPOINT") or "/api/generate"
+
+MODEL = os.getenv("MODEL") or "llama3.2"
 TIMEOUT = 600  # seconds
 
 # Conservative settings for classification/extraction

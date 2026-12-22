@@ -2,12 +2,12 @@ from librarian.database.library import Library
 from librarian.app import Librarian
 from librarian.entities.book import Book
 from librarian.sources.pdf_source import PDFSource
+from librarian.settings import Settings
 from pathlib import Path
 from dotenv import load_dotenv
-import os
 
 load_dotenv()
-books = os.getenv("BOOK_PATH")
+books = Settings().book_path
 ACCEPTED_FORMATS = {".pdf"}
 
 librarian = Librarian(Library())

@@ -3,19 +3,33 @@ import duckdb
 from typing import Iterable, Sequence, Optional
 from librarian.entities.book import Book
 from librarian.entities.subject import Subject
+from librarian.database.postgres import PostgresConnection
+from librarian.settings import Settings
 
 
 DATABASE_DIR = Path(__file__).resolve().parent
+MIGRATION_PATH = DATABASE_DIR / "migrations" / "001_create_tables.sql"
 
 
 class Library:
-    def __init__(self, path: str = str(DATABASE_DIR / "library.duckdb")):
-        self.conn = duckdb.connect(path)
+    def __init__(self, path: str | None = None, postgres_url: str | None = None):
+        # A postgres_url argument wins, then a path argument (DuckDB).
+        # With neither, POSTGRES_URL decides, falling back to the DuckDB file.
+        if path is None and postgres_url is None:
+            postgres_url = Settings().postgres_url
+
+        self.conn: duckdb.DuckDBPyConnection | PostgresConnection
+        if postgres_url:
+            self.conn = PostgresConnection(postgres_url)
+            self.schema_path = MIGRATION_PATH
+        else:
+            self.conn = duckdb.connect(path or str(DATABASE_DIR / "library.duckdb"))
+            self.schema_path = DATABASE_DIR / "schema.sql"
 
     # ---------- Books ----------
 
     def initialise_schema(self) -> None:
-        with open(DATABASE_DIR / "schema.sql", "r") as f:
+        with open(self.schema_path, "r") as f:
             schema_sql = f.read()
         self.conn.execute(schema_sql)
     
@@ -116,6 +130,7 @@ class Library:
             SELECT id, heading, page_number
             FROM toc_entry
             WHERE book_id = ?
+            ORDER BY id
             """,
             [book_id],
         ).fetchall()
@@ -175,7 +190,7 @@ class Library:
         return [
             Subject(*row)
             for row in self.conn.execute(
-                "SELECT id, name FROM subject"
+                "SELECT id, name FROM subject ORDER BY id"
             ).fetchall()
         ]
 
@@ -202,6 +217,7 @@ class Library:
             JOIN toc_entry t ON ts.toc_entry_id = t.id
             JOIN book b ON t.book_id = b.id
             WHERE ts.subject_id = ?
+            ORDER BY b.id, t.page_number, t.id
             """,
             [subject_id],
         ).fetchall()
