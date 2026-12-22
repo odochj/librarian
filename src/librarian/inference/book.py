@@ -1,4 +1,7 @@
-from typing import Iterable
+from typing import Iterable, Literal
+
+from pydantic import BaseModel
+
 from librarian.llm.agent import Agent
 from librarian.llm.config import (
     TOC_DETECTION_PROMPT,
@@ -8,27 +11,33 @@ from librarian.llm.config import (
 _agent = Agent()
 
 
+class TocDetection(BaseModel):
+    answer: Literal["YES", "NO"]
+
+
+class TocEntry(BaseModel):
+    section_title: str
+    page_number: int | None
+
+
+class TocEntries(BaseModel):
+    entries: list[TocEntry]
+
+
 def is_table_of_contents(text: str) -> bool:
     response = _agent.call(
-        TOC_DETECTION_PROMPT.format(chunk=text)
+        TOC_DETECTION_PROMPT.format(chunk=text), TocDetection
     )
-    print(response.strip().upper())
-    return response.strip().upper() == "YES"
+    print(response)
+    return response.answer == "YES"
 
 
-def extract_toc_entries(text: str) -> Iterable[tuple[str, str]]:
-    csv = _agent.call(
-        TOC_EXTRACTION_PROMPT.format(chunk=text)
+def extract_toc_entries(text: str) -> Iterable[tuple[str, int]]:
+    response = _agent.call(
+        TOC_EXTRACTION_PROMPT.format(chunk=text), TocEntries
     )
-    print(csv)
-    for line in csv.splitlines():
-        if not line.strip():
-            continue
-        if line.split(",", 1).__len__() != 2:
-            print(f"Skipping malformed TOC line: {line}")
-            continue
-        h, p = line.split(",", 1)
-        if not p.strip().isdigit():
-            print(f"Skipping TOC line with non-integer page number: {line}")
-            continue
-        yield h.strip(), int(p.strip())
+    print(response)
+    for entry in response.entries:
+        title = entry.section_title.strip()
+        if title and entry.page_number is not None:
+            yield title, entry.page_number

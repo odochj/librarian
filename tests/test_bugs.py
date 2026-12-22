@@ -13,6 +13,7 @@ from PIL import Image
 from librarian import app
 from librarian.database.library import DATABASE_DIR, Library
 from librarian.entities.subject import Subject
+from librarian.inference.book import TocDetection
 from librarian.llm.agent import Agent
 from librarian.settings import REPO_ROOT, Settings
 from librarian.sources.image_source import ImageSource
@@ -90,11 +91,10 @@ def test_curriculum_with_fewer_than_two_matches(monkeypatch, output_dir, matched
         "infer_user_subjects",
         lambda query, names: {"matched_subjects": matched, "missing_subjects": []},
     )
-    monkeypatch.setattr(app, "consolidate_recommendations", lambda *args: "done")
     librarian_with(FakeLibrary()).recommend_curriculum("containers")
 
     [final] = (output_dir / "final").iterdir()
-    assert final.read_text() == "done"
+    assert final.read_text().startswith("# Targeted Reading Plan")
 
 
 def test_all_pdf_pages_are_read(make_pdf):
@@ -175,7 +175,7 @@ def test_sampling_settings_are_sent_under_options(monkeypatch):
             pass
 
         def json(self):
-            return {"response": " YES "}
+            return {"response": ' {"answer": "YES"} '}
 
     def post(url, json, timeout):
         sent.update(json)
@@ -183,7 +183,9 @@ def test_sampling_settings_are_sent_under_options(monkeypatch):
 
     monkeypatch.setattr(requests, "post", post)
 
-    assert Agent(model="test", url="http://llm.invalid").call("hi") == "YES"
+    agent = Agent(model="test", url="http://llm.invalid")
+
+    assert agent.call("hi", TocDetection) == TocDetection(answer="YES")
     assert sent["options"] == {"temperature": 0.0, "top_p": 0.9, "num_ctx": 8192}
     assert "temperature" not in sent
     assert "top_p" not in sent
