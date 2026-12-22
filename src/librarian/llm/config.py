@@ -11,6 +11,7 @@ TIMEOUT = 600  # seconds
 # Conservative settings for classification/extraction
 TEMPERATURE = 0.0
 TOP_P = 0.9
+NUM_CTX = 8192  # context window in tokens; Ollama's default truncates long prompts
 
 
 # An incomplete list of canoncial subjects to guide llm responses

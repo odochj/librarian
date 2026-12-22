@@ -1,17 +1,21 @@
+from pathlib import Path
 import duckdb
 from typing import Iterable, Sequence, Optional
 from librarian.entities.book import Book
 from librarian.entities.subject import Subject
 
 
+DATABASE_DIR = Path(__file__).resolve().parent
+
+
 class Library:
-    def __init__(self, path: str = "src/librarian/database/library.duckdb"):
+    def __init__(self, path: str = str(DATABASE_DIR / "library.duckdb")):
         self.conn = duckdb.connect(path)
 
     # ---------- Books ----------
 
     def initialise_schema(self) -> None:
-        with open("src/librarian/database/schema.sql", "r") as f:
+        with open(DATABASE_DIR / "schema.sql", "r") as f:
             schema_sql = f.read()
         self.conn.execute(schema_sql)
     
@@ -134,6 +138,9 @@ class Library:
             """,
             [name],
         ).fetchone()
+
+        if row is None:
+            raise RuntimeError("Failed to insert subject")
 
         return Subject(*row)
 
