@@ -91,7 +91,7 @@ class Library:
     def add_toc_entries(
         self,
         book_id: int | None,
-        entries: Iterable[tuple[str, str]],
+        entries: Iterable[tuple[str, int]],
     ) -> None:
         entries_list = list(entries)
         if not entries_list:

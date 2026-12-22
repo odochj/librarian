@@ -4,13 +4,13 @@ from typing import Sequence
 from librarian.entities.book import Book
 from librarian.database.library import Library
 from librarian.settings import Settings
+from librarian.llm.agent import InvalidReply
 from librarian.inference.book import (
     is_table_of_contents,
     extract_toc_entries,
 )
 from librarian.inference.subject import infer_subjects
 from librarian.inference.user import infer_user_subjects
-from librarian.inference.curriculum import consolidate_recommendations
 from datetime import datetime
 
 WORDS_PER_PAGE = 400  # conservative technical average
@@ -36,41 +36,51 @@ class Librarian:
         print(f"Checking ingestion state for book ID {book.book_id}...")
         state = self.library.get_book_state(book.book_id)
 
-        if not state["toc_ingested"]:
-            self._ingest_toc(book)
-            if self.library.get_toc_entries(book.book_id):  # verify entries added
-                self.library.mark_toc_ingested(book.book_id)
-                print("TOC entries ingested.")
-            else:
-                print("Warning: No TOC entries found during ingestion.")   
+        try:
+            if not state["toc_ingested"]:
+                self._ingest_toc(book)
+                if self.library.get_toc_entries(book.book_id):  # verify entries added
+                    self.library.mark_toc_ingested(book.book_id)
+                    print("TOC entries ingested.")
+                else:
+                    print("Warning: No TOC entries found during ingestion.")   
 
-        if not state["subjects_ingested"]:
-            self._ingest_subjects(book.book_id)
-            if self.library.verify_subject_extraction_by_book(book):
-                self.library.mark_subjects_ingested(book.book_id)
-                print("Subjects ingested.")
-            else:
-                print("Warning: No subjects found during ingestion.")
+            if not state["subjects_ingested"]:
+                self._ingest_subjects(book.book_id)
+                if self.library.verify_subject_extraction_by_book(book):
+                    self.library.mark_subjects_ingested(book.book_id)
+                    print("Subjects ingested.")
+                else:
+                    print("Warning: No subjects found during ingestion.")
+        except InvalidReply as error:
+            print(f"Warning: {book.title} not fully ingested, rerun to retry: {error}")
 
     def _ingest_toc(self, book: Book) -> None:
         in_toc = False
+        entries: list[tuple[str, int]] = []
 
         for chunk in book.source.iter_pages():
             if is_table_of_contents(chunk):
                 in_toc = True
-                self.library.add_toc_entries(
-                    book.book_id,
-                    extract_toc_entries(chunk),
-                )
+                entries.extend(extract_toc_entries(chunk))
             else:
                 if in_toc:
                     # We were in TOC, and now we are not → TOC ended
                     break
 
-    
+        # Written only once every page has parsed, so a rerun cannot duplicate
+        if in_toc:
+            self.library.add_toc_entries(book.book_id, entries)
+
     def _ingest_subjects(self, book_id: int) -> None:
-        for toc_id, heading, _ in self.library.get_toc_entries(book_id):
-            for name in dict.fromkeys(infer_subjects(heading)):
+        # Infer for every heading before writing, so a bad reply leaves no links
+        inferred = [
+            (toc_id, dict.fromkeys(infer_subjects(heading)))
+            for toc_id, heading, _ in self.library.get_toc_entries(book_id)
+        ]
+
+        for toc_id, names in inferred:
+            for name in names:
                 subject = self.library.get_or_create_subject(name)
                 if subject:
                     self.library.link_heading_to_subject(
@@ -87,32 +97,18 @@ class Librarian:
 
         print("Interpreting user query...")
         interpretation = infer_user_subjects(query, subject_names)
+        if interpretation is None:
+            print("Could not interpret the query; no reading plan written.")
+            return
         print("Mapping query to subjects complete.")
         matched = interpretation.get("matched_subjects", [])
         missing = interpretation.get("missing_subjects", [])
 
         plan =  self._render_plan(matched, missing)  
-        return self._consolidate_plan(query, plan, subjects=matched)
+        path = self._write_output("final", plan)
+        print(f"Reading list saved to {path}")
 
     # ---------- Helpers ----------
-
-    def _consolidate_plan(
-            self,
-            query: str,
-            plan: str,
-            subjects: Sequence[str]
-    ) -> None:
-        print("Consolidating recommendations...")
-        agent_response = consolidate_recommendations(
-            query,
-            plan,
-            subjects,
-        )
-
-        path = self._write_output("final", agent_response)
-
-        return print(f"Reading list saved to {path}")
-        
 
     def _render_plan(
         self,
