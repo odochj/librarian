@@ -9,14 +9,8 @@
  case "$COMMAND" in
   init)
     echo "⚙️  Initializing development environment..."
-    # Create venv with uv if it doesn't exist
-    if [ ! -d ".venv" ]; then
-    uv venv
-    fi
-    source .venv/bin/activate
-
-    # Install project dependencies (idempotent)
-    uv pip install -e .
+    # Create .venv and install the locked dependencies (idempotent)
+    uv sync
 
     # Install pre-commit hooks
     uv run pre-commit install
@@ -55,7 +49,7 @@
 
   *)
     echo "❌ Unknown command: $COMMAND"
-    echo "Usage: ./tasks [init|format|lint|typecheck]"
+    echo "Usage: ./tasks [init|format|lint|typecheck|pre-commit|populate-library|create-curriculum]"
     exit 1
     ;;
 esac
