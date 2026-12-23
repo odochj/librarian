@@ -197,6 +197,7 @@ def test_an_on_demand_worker_still_leads_to_exit_1(queue):
 
     assert codes[:3] == [jobs.EXIT_WAITING] * 3
     assert all("no good" in str(code) for code in codes[3:])
+    assert all("(requeued, run again)" in str(code) for code in codes[3:])
 
 
 def test_a_failed_job_outranks_a_waiting_one(queue):
@@ -215,6 +216,22 @@ def test_a_failed_job_outranks_a_waiting_one(queue):
         jobs.finish_run()
 
     assert "no good" in str(exit_.value.code)
+
+
+def test_an_already_failed_job_that_then_succeeds_is_not_a_failure(queue, monkeypatch):
+    jobs.queue().fetch(["flaky"], SubjectList)
+    drain(queue, lambda client, job: client.fail(job, "no good", permanent=True))
+    jobs._queue = None
+    monkeypatch.setenv("LLM_WAIT", "10")
+
+    def succeed(client, job):
+        client.complete(job, {"output": {"subjects": ["Docker"]}, "model": "fake"})
+
+    with fake_worker(queue, succeed):
+        assert jobs.queue().output("flaky", SubjectList).subjects == ["Docker"]
+
+    assert jobs.queue().failed_before  # it was noted as failed at the start
+    jobs.finish_run()  # would raise SystemExit if it still counted
 
 
 def test_an_invalid_result_fails_the_run_until_the_version_is_bumped(
@@ -295,7 +312,10 @@ PINNED = {
 def test_prompts_and_schemas_match_their_version(template, model):
     pinned = json.dumps([template, model.model_json_schema()], sort_keys=True)
 
-    assert (
-        PINNED[f"{model.kind}/{model.version}"]
-        == hashlib.sha256(pinned.encode()).hexdigest()
+    key = f"{model.kind}/{model.version}"
+    digest = hashlib.sha256(pinned.encode()).hexdigest()
+    assert PINNED.get(key) == digest, (
+        f"The prompt or schema for {key} changed, or its version did. "
+        f"Bump `version` on {model.__name__} if you haven't, then pin "
+        f'"{model.kind}/<version>": "{digest}" in PINNED.'
     )
