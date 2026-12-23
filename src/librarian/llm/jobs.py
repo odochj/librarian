@@ -11,6 +11,8 @@ from librarian.llm.config import TEMPERATURE, TOP_P
 from librarian.settings import Settings
 
 MODEL_CLASS = "small"
+# Not part of the input hash, and a requeue reuses the stored payload: raising this
+# only takes effect for a kind once its `version` is bumped.
 MAX_TOKENS = 2048
 EXIT_WAITING = 75  # EX_TEMPFAIL: jobs are queued, run again later
 
@@ -138,7 +140,7 @@ def finish_run() -> None:
     if run is None:
         return
     unresolved = {
-        job_id: message
+        job_id: f"{message} (requeued, run again)"
         for job_id, message in run.failed_before.items()
         if getattr(run.client.get(job_id), "status", None) != "done"
     }
