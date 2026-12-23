@@ -16,8 +16,16 @@ dependencies = [
     "pydantic-settings>=2.6",
 ]
 
+[project.optional-dependencies]
+# LLM_MODE=jobs
+jobs = ["home-jobs"]
+
+[tool.uv.sources]
+home-jobs = { path = "../home-jobs", editable = true }
+
 [dependency-groups]
 dev = [
+    "home-jobs",
     "pip>=25.3",
     "pre-commit>=4.3.0",
     "pytest>=8",
