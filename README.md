@@ -57,8 +57,11 @@ The LLM is mocked and nothing needs the network. The tests in `tests/test_postgr
 
 ```sh
 cp -n .env.example .env   # only if you have no .env yet; then set BOOK_PATH
-uv run python src/scripts/populate_library.py && uv run python src/scripts/create_curriculum.py
+uv run python src/scripts/populate_library.py    # catalogue the books
+uv run python src/scripts/create_curriculum.py   # get a reading plan
 ```
+
+Populating exits 1 if `BOOK_PATH` is unset, missing or has no PDFs. The reading plan does not use `BOOK_PATH`, so once the library is populated you can run it on its own.
 
 Reading plans are written to `output/final/`. The library is kept in a DuckDB file unless `POSTGRES_URL` is set. With `POSTGRES_URL` set, the library starts empty and is built from scratch by running the pipeline; there is no migration from DuckDB.
 
