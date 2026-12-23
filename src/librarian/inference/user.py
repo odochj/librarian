@@ -1,4 +1,4 @@
-from typing import Sequence
+from typing import ClassVar, Sequence
 
 from pydantic import BaseModel
 
@@ -9,6 +9,9 @@ _agent = Agent()
 
 
 class QueryMapping(BaseModel):
+    kind: ClassVar[str] = "librarian.query"
+    version: ClassVar[int] = 1
+
     matched_subjects: list[str]
     missing_subjects: list[str]
 

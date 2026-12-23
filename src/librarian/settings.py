@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,3 +20,6 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("LLM_BASE_URL", "BASE_URL"),
     )
     book_path: Path | None = None
+    # "jobs" queues each LLM call in core.jobs (needs postgres_url)
+    llm_mode: Literal["direct", "jobs"] = "direct"
+    llm_wait: float = 300  # seconds a jobs-mode run waits for results
