@@ -3,7 +3,7 @@ from pathlib import Path
 from librarian.sources.text_source import TextSource
 
 class PDFSource(TextSource):
-    def __init__(self, path: Path, max_pages: int = 20):
+    def __init__(self, path: Path, max_pages: int | None = None):
         self.path = path
         self.max_pages = max_pages
 

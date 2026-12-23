@@ -1,7 +1,7 @@
 from PIL import Image
 import pytesseract
 from pathlib import Path
-from text_source import TextSource
+from librarian.sources.text_source import TextSource
 
 class ImageSource(TextSource):
     def __init__(self, image_paths: list[Path]):
@@ -14,3 +14,10 @@ class ImageSource(TextSource):
 
             for line in text.splitlines():
                 yield line
+
+    def iter_pages(self):
+        for path in self.image_paths:
+            with Image.open(path) as image:
+                text = pytesseract.image_to_string(image)
+            if text.strip():
+                yield text
