@@ -37,7 +37,6 @@ src/
     └── settings.py
 src/scripts/
 ├── create_curriculum.py
-├── duckdb_to_postgres.py
 └── populate_library.py
 tests/
 ```
@@ -61,15 +60,9 @@ cp -n .env.example .env   # only if you have no .env yet; then set BOOK_PATH
 uv run python src/scripts/populate_library.py && uv run python src/scripts/create_curriculum.py
 ```
 
-Reading plans are written to `output/final/`. The library is kept in a DuckDB file unless `POSTGRES_URL` is set.
+Reading plans are written to `output/final/`. The library is kept in a DuckDB file unless `POSTGRES_URL` is set. With `POSTGRES_URL` set, the library starts empty and is built from scratch by running the pipeline; there is no migration from DuckDB.
 
 In production, the librarian role needs `CREATE` on schema `librarian`, because setting up the schema runs `CREATE TABLE IF NOT EXISTS` even when the tables exist. It also needs read and write access to the tables and sequences, which is simplest if it owns them.
-
-To copy an existing DuckDB library into Postgres, pass the URL in the environment, because this script does not load `.env`:
-
-```sh
-POSTGRES_URL=postgresql://localhost:5432/homelab uv run python src/scripts/duckdb_to_postgres.py
-```
 
 ### Run in Docker
 

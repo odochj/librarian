@@ -1,10 +1,6 @@
 """Needs the local Postgres (see conftest.postgres_url)."""
 
-import os
-import subprocess
-import sys
 import uuid
-from pathlib import Path
 
 import psycopg2
 import pytest
@@ -12,19 +8,6 @@ from psycopg2.extensions import make_dsn
 from test_acceptance import EXPECTED_PLAN, build_and_query, headings_without_subjects
 
 from librarian.database.library import Library
-from librarian.entities.book import Book
-from librarian.settings import REPO_ROOT
-from librarian.sources.pdf_source import PDFSource
-
-SCRIPT = REPO_ROOT / "src" / "scripts" / "duckdb_to_postgres.py"
-TABLES = ["book", "toc_entry", "subject", "heading_subject", "query_cache"]
-
-
-def row_counts(library) -> list[int]:
-    return [
-        library.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchall()[0][0]
-        for t in TABLES
-    ]
 
 
 @pytest.fixture
@@ -50,48 +33,6 @@ def test_postgres_and_duckdb_give_the_same_page_ranges(
     assert headings_without_subjects(postgres) == (5, 0)
     count = "SELECT COUNT(*) FROM librarian.toc_entry"
     assert postgres.conn.execute(count).fetchone() == (5,)
-
-
-def test_migration_copies_rows_and_advances_sequences(empty_database, tmp_path):
-    source = tmp_path / "source.duckdb"
-    duck = Library(str(source))
-    duck.initialise_schema()
-    duck.conn.execute("INSERT INTO book (title, path) VALUES ('A', '/a.pdf')")
-    duck.conn.execute("INSERT INTO book (title, path) VALUES ('', '/b.pdf')")
-    duck.add_toc_entries(1, [("Images, layers", 3)])
-    subject = duck.get_or_create_subject("Docker")
-    assert subject is not None
-    duck.link_heading_to_subject(1, subject.subject_id)
-    duck.conn.close()
-    env = {
-        **os.environ,
-        "LIBRARY_DUCKDB_PATH": str(source),
-        "POSTGRES_URL": empty_database,
-    }
-
-    subprocess.run([sys.executable, str(SCRIPT)], env=env, cwd=tmp_path, check=True)
-
-    library = Library(postgres_url=empty_database)
-    assert row_counts(library) == [2, 1, 1, 1, 0]
-    titles = library.conn.execute("SELECT title FROM book ORDER BY id").fetchall()
-    assert titles == [("A",), ("",)]
-    # New rows must not collide with the copied ids
-    library.add_toc_entries(2, [("Volumes", 4)])
-    new_subject = library.get_or_create_subject("Kubernetes")
-    assert new_subject is not None
-    assert new_subject.subject_id == 2
-    library.link_heading_to_subject(2, new_subject.subject_id)
-    ids = library.conn.execute("SELECT MAX(id) FROM heading_subject").fetchone()
-    assert ids == (2,)
-    new_book = Book(PDFSource(Path("/c.pdf")))
-    library.add_book(new_book)
-    assert new_book.book_id == 3
-
-    # A second run must fail and leave the database as it was
-    before = row_counts(library)
-    rerun = subprocess.run([sys.executable, str(SCRIPT)], env=env, cwd=tmp_path)
-    assert rerun.returncode != 0
-    assert row_counts(library) == before
 
 
 def run_sql(url, *statements) -> None:

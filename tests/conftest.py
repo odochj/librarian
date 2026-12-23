@@ -19,7 +19,6 @@ for name in (
     "MODEL",
     "BOOK_PATH",
     "OUTPUT_DIR",
-    "LIBRARY_DUCKDB_PATH",
 ):
     os.environ.pop(name, None)
 
