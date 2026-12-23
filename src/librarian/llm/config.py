@@ -1,16 +1,19 @@
 from dotenv import load_dotenv
 import os
 
-load_dotenv()
-BASE_URL = os.getenv("BASE_URL")
-GENERATE_ENDPOINT = os.getenv("ENDPOINT")
+from librarian.settings import Settings
 
-MODEL = os.getenv("MODEL")
+load_dotenv()
+BASE_URL = Settings().llm_base_url
+GENERATE_ENDPOINT = os.getenv("ENDPOINT") or "/api/generate"
+
+MODEL = os.getenv("MODEL") or "llama3.2"
 TIMEOUT = 600  # seconds
 
 # Conservative settings for classification/extraction
 TEMPERATURE = 0.0
 TOP_P = 0.9
+NUM_CTX = 8192  # context window in tokens; Ollama's default truncates long prompts
 
 
 # An incomplete list of canoncial subjects to guide llm responses
@@ -46,7 +49,7 @@ A table of contents usually contains:
 Ignore OCR errors.
 
 Answer with ONLY:
-YES or NO
+{{"answer": "YES"}} or {{"answer": "NO"}}
 
 TEXT:
 {chunk}
@@ -61,10 +64,11 @@ Instructions:
 - Extract page numbers and chapter or section titles
 - Ignore OCR artifacts
 - Preserve original wording where possible
-- Reply ONLY with a comma separated list as per the example below:
-section_title, page_number
-title one, 10
-title two, 25
+- Reply ONLY with JSON as per the example below:
+{{"entries": [
+  {{"section_title": "title one", "page_number": 10}},
+  {{"section_title": "title two", "page_number": 25}}
+]}}
 
 
 TEXT:
@@ -81,7 +85,7 @@ Intsructions:
   - An existing list of canonical subjects
 - Analyze the heading to infer relevant subjects
 - Reuse subjects from the canonical list where possible
-- Return a comma separated list of subjects ONLY
+- Return JSON ONLY, in the form {{"subjects": [string]}}
 - Do not add explanations
 
 TABLE:
@@ -105,19 +109,4 @@ Return STRICT JSON ONLY - no other text:
   "matched_subjects": [string],
   "missing_subjects": [string]
 }}
-"""
-
-CONSOLIDATE_RECOMMENDATIONS_PROMPT = """
-This reading list is comprised of the tables of contents from multiple technical books.
-Each heading 2 (##) corresponds to a subject area.
-Each heading 3 (###) corresponds to a book title, followed by recommended pages to read.
-Your task is to consolidate this into a cohesive reading plan for a user.
-Instructions:
-- Organize the reading list by book title only
-- For each book, list the subjects and corresponding page ranges to read
-- Eliminate any duplicate or overlapping page ranges
-
-READING LIST:
-{plan}
-
 """

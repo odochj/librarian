@@ -2,12 +2,13 @@ from librarian.database.library import Library
 from librarian.app import Librarian
 from librarian.entities.book import Book
 from librarian.sources.pdf_source import PDFSource
+from librarian.settings import Settings
 from pathlib import Path
 from dotenv import load_dotenv
-import os
+import sys
 
 load_dotenv()
-books = os.getenv("BOOK_PATH")
+books = Settings().book_path
 ACCEPTED_FORMATS = {".pdf"}
 
 librarian = Librarian(Library())
@@ -17,13 +18,11 @@ print("Library schema initialised.")
 def populate_library(book):
 
     if books is None:
-        print("No BOOK_PATH environment variable set. Exiting.")
-        return
+        sys.exit("Error: BOOK_PATH is not set.")
 
     book_path = Path(books)
     if not book_path.exists():
-        print(f"Books path '{book_path}' does not exist. Exiting.")
-        return
+        sys.exit(f"Error: BOOK_PATH '{book_path}' does not exist.")
 
     all_books = []
     if book_path.is_file():
@@ -34,6 +33,10 @@ def populate_library(book):
             if file.is_file() and file.suffix.lower() in ACCEPTED_FORMATS:
                 all_books.append(file)
     
+    # Also what a mistyped Docker volume looks like: it mounts an empty folder
+    if not all_books:
+        sys.exit(f"Error: no PDFs found at BOOK_PATH '{book_path}'.")
+
     for book_file in all_books:
         print(f"Processing: {book_file.name}")
         source = PDFSource(book_file)

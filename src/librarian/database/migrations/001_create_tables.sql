@@ -1,3 +1,14 @@
+-- CREATE SCHEMA IF NOT EXISTS needs CREATE on the database even when the schema
+-- exists, which a restricted role lacks. So only create it when it is missing.
+DO $$
+BEGIN
+    IF to_regnamespace('librarian') IS NULL THEN
+        CREATE SCHEMA librarian;
+    END IF;
+END
+$$;
+SET search_path TO librarian;
+
 -- books
 CREATE SEQUENCE IF NOT EXISTS book_id_seq;
 CREATE TABLE IF NOT EXISTS book (

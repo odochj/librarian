@@ -1,21 +1,21 @@
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 WORKDIR /app
 
-# Use uv to manage dependencies and the virtual environment
-COPY pyproject.toml uv.lock ./
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    PYTHONUNBUFFERED=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential gcc libpq-dev && \
-    pip install --no-cache-dir uv setuptools wheel && \
-    rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv==0.8.0
 
-# Install pinned dependencies and then install package in editable mode using uv-managed environment
-RUN uv sync && uv pip install --no-cache-dir -e .
+# uv sync builds the project itself, so the source has to be there first
+COPY pyproject.toml uv.lock README.md ./
+COPY src ./src
+RUN uv sync --frozen --no-dev --no-cache
 
-# Copy remaining files
-COPY . .
+ENV PATH="/app/.venv/bin:$PATH"
 
-# Healthcheck verifies package import using the uv-managed environment
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD uv run python -c "import importlib,sys; importlib.import_module('librarian'); sys.exit(0)" || exit 1
-
-CMD ["uv", "run", "python", "-c", "print('librarian container')"]
+# No HEALTHCHECK: this is a run-to-completion job, not a service.
+# Catalogues the PDFs under BOOK_PATH. For a reading plan, run interactively:
+#   docker run -it ... librarian python src/scripts/create_curriculum.py
+CMD ["python", "src/scripts/populate_library.py"]
