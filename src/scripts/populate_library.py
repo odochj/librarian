@@ -3,6 +3,7 @@ from librarian.app import Librarian
 from librarian.entities.book import Book
 from librarian.sources.pdf_source import PDFSource
 from librarian.settings import Settings
+from librarian.llm import jobs
 from pathlib import Path
 from dotenv import load_dotenv
 import sys
@@ -42,6 +43,7 @@ def populate_library(book):
         source = PDFSource(book_file)
         book = Book(source=source)
         librarian.ingest_book(book)
+    jobs.finish_run()
     print("Library population complete.")
 
 

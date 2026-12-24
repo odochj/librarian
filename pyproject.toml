@@ -16,8 +16,16 @@ dependencies = [
     "pydantic-settings>=2.6",
 ]
 
+[project.optional-dependencies]
+# LLM_MODE=jobs
+jobs = ["home-jobs"]
+
+[tool.uv.sources]
+home-jobs = { url = "https://github.com/odochj/home-jobs/archive/185239618e270aa1cf0de44910ebf9d5a84e14dd.tar.gz" }
+
 [dependency-groups]
 dev = [
+    "home-jobs",
     "pip>=25.3",
     "pre-commit>=4.3.0",
     "pytest>=8",

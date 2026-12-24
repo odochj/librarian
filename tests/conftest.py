@@ -14,6 +14,8 @@ os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 for name in (
     "POSTGRES_URL",
     "LLM_BASE_URL",
+    "LLM_MODE",
+    "LLM_WAIT",
     "BASE_URL",
     "ENDPOINT",
     "MODEL",
