@@ -67,6 +67,25 @@ Reading plans are written to `output/final/`. The library is kept in a DuckDB fi
 
 In production, the librarian role needs `CREATE` on schema `librarian`, because setting up the schema runs `CREATE TABLE IF NOT EXISTS` even when the tables exist. It also needs read and write access to the tables and sequences, which is simplest if it owns them.
 
+### Run through the job queue
+
+`LLM_MODE=jobs` queues each LLM call as a `core.jobs` `llm` job instead of calling Ollama, for the [home-jobs](https://github.com/odochj/home-jobs) `ai-worker` to answer. The default, `direct`, is unchanged.
+
+- It needs `POSTGRES_URL` and the `core.jobs` table (`./tasks migrate` in home-jobs). The role needs `USAGE` on schema `core`, and `SELECT`, `INSERT` and `UPDATE` on `core.jobs`.
+- `home-jobs` is pinned to a commit by its archive URL in `pyproject.toml`. To bump the pin, change the sha in that URL, then run `uv lock`.
+- A run waits up to `LLM_WAIT` seconds (default 300) for results. Run it again to pick up finished ones; nothing is queued twice. There is one job per page, queued 20 pages at a time, and one per contents heading. A new library takes up to three rounds (contents pages, their entries, then subjects), plus one more round for each further 20 pages without contents.
+- A failed job is requeued once per run. If it had already failed when the run started and is not done by the end, the run exits 1.
+- A finished result that fails librarian's own checks exits 1 and is not retried: bump that kind's `version`.
+- Follow-up: results are not yet copied to `core.ai_output`.
+- The worker picks the model (`model_class` `small`). Set its context length on the server (`OLLAMA_CONTEXT_LENGTH`): the queue cannot pass `num_ctx`.
+- The Docker image includes `home-jobs`: pass `-e LLM_MODE=jobs` to use the queue.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | An error, including a failed job or an unusable result |
+| 75 | Waiting for inference: run again later |
+
 ### Run in Docker
 
 ```sh

@@ -3,6 +3,7 @@ from typing import TypeVar
 import requests
 from pydantic import BaseModel, ValidationError
 
+from librarian.llm import jobs
 from librarian.llm.config import (
     BASE_URL,
     GENERATE_ENDPOINT,
@@ -29,6 +30,9 @@ class Agent:
 
     def call(self, prompt: str, response_model: type[ResponseT]) -> ResponseT:
         """Ask for JSON matching response_model; raise InvalidReply if it is not."""
+        if jobs.enabled():
+            return jobs.queue().output(prompt, response_model)
+
     # if self.model:
         payload = {
             "model": self.model,
@@ -56,3 +60,16 @@ class Agent:
             raise InvalidReply(
                 f"invalid {response_model.__name__} from LLM: {error}"
             ) from error
+
+    def prefetch(
+        self, prompts: list[str], response_model: type[ResponseT]
+    ) -> list[ResponseT | None]:
+        """Jobs mode: enqueue a batch and wait. None where there is no result."""
+        results = []
+        for job in jobs.queue().fetch(prompts, response_model):
+            try:
+                output = job.result["output"] if job.status == "done" else None
+                results.append(response_model.model_validate(output))
+            except ValidationError:
+                results.append(None)
+        return results

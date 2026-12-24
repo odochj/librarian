@@ -5,11 +5,13 @@ from librarian.entities.book import Book
 from librarian.database.library import Library
 from librarian.settings import Settings
 from librarian.llm.agent import InvalidReply
+from librarian.llm.jobs import Unanswered
 from librarian.inference.book import (
     is_table_of_contents,
     extract_toc_entries,
+    prefetched,
 )
-from librarian.inference.subject import infer_subjects
+from librarian.inference.subject import infer_subjects, prefetch_subjects
 from librarian.inference.user import infer_user_subjects
 from datetime import datetime
 
@@ -54,12 +56,15 @@ class Librarian:
                     print("Warning: No subjects found during ingestion.")
         except InvalidReply as error:
             print(f"Warning: {book.title} not fully ingested, rerun to retry: {error}")
+        except Unanswered as error:
+            # Jobs mode: carry on, so the other books' jobs get queued too
+            print(f"{book.title} not fully ingested yet: {error}")
 
     def _ingest_toc(self, book: Book) -> None:
         in_toc = False
         entries: list[tuple[str, int]] = []
 
-        for chunk in book.source.iter_pages():
+        for chunk in prefetched(book.source.iter_pages()):
             if is_table_of_contents(chunk):
                 in_toc = True
                 entries.extend(extract_toc_entries(chunk))
@@ -74,9 +79,11 @@ class Librarian:
 
     def _ingest_subjects(self, book_id: int) -> None:
         # Infer for every heading before writing, so a bad reply leaves no links
+        entries = self.library.get_toc_entries(book_id)
+        prefetch_subjects([heading for _, heading, _ in entries])
         inferred = [
             (toc_id, dict.fromkeys(infer_subjects(heading)))
-            for toc_id, heading, _ in self.library.get_toc_entries(book_id)
+            for toc_id, heading, _ in entries
         ]
 
         for toc_id, names in inferred:
