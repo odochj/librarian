@@ -232,13 +232,14 @@ wheels = [
 [[package]]
 name = "home-jobs"
 version = "0.1.0"
-source = { editable = "../home-jobs" }
+source = { url = "https://github.com/odochj/home-jobs/archive/185239618e270aa1cf0de44910ebf9d5a84e14dd.tar.gz" }
 dependencies = [
     { name = "jsonschema" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
+sdist = { hash = "sha256:40872a4c7e9cfcd056e9bb0cc81dbe8bb5758c73dc5f6948105e6db6ba61ab2a" }
 
 [package.metadata]
 requires-dist = [
@@ -246,13 +247,6 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pydantic-settings", specifier = ">=2.6" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pre-commit", specifier = ">=4.3.0" },
-    { name = "pytest", specifier = ">=8.4.0" },
-    { name = "ruff", specifier = "==0.17.8" },
 ]
 
 [[package]]
@@ -342,7 +336,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "duckdb", specifier = ">=1.4.3" },
-    { name = "home-jobs", marker = "extra == 'jobs'", editable = "../home-jobs" },
+    { name = "home-jobs", marker = "extra == 'jobs'", url = "https://github.com/odochj/home-jobs/archive/185239618e270aa1cf0de44910ebf9d5a84e14dd.tar.gz" },
     { name = "pdfplumber", specifier = ">=0.11.8" },
     { name = "pillow", specifier = ">=11.3.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.7" },
@@ -356,7 +350,7 @@ provides-extras = ["jobs"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "home-jobs", editable = "../home-jobs" },
+    { name = "home-jobs", url = "https://github.com/odochj/home-jobs/archive/185239618e270aa1cf0de44910ebf9d5a84e14dd.tar.gz" },
     { name = "pip", specifier = ">=25.3" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pytest", specifier = ">=8" },
