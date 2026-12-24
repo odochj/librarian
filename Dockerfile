@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir uv==0.8.0
 # uv sync builds the project itself, so the source has to be there first
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --no-cache
+RUN uv sync --frozen --no-dev --extra jobs --no-cache
 
 ENV PATH="/app/.venv/bin:$PATH"
 
