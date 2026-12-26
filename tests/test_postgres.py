@@ -35,6 +35,17 @@ def test_postgres_and_duckdb_give_the_same_page_ranges(
     assert postgres.conn.execute(count).fetchone() == (5,)
 
 
+def test_first_run_creates_the_schema_and_a_second_keeps_it(empty_database):
+    first = Library(postgres_url=empty_database)
+    first.initialise_schema()
+    first.get_or_create_subject("Imaginary Gardening")
+
+    second = Library(postgres_url=empty_database)
+    second.initialise_schema()
+
+    assert [s.name for s in second.list_subjects()] == ["Imaginary Gardening"]
+
+
 def run_sql(url, *statements) -> None:
     conn = psycopg2.connect(url)
     conn.autocommit = True

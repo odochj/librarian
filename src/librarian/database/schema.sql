@@ -3,7 +3,8 @@ CREATE SEQUENCE IF NOT EXISTS book_id_seq;
 CREATE TABLE IF NOT EXISTS book (
     id INTEGER PRIMARY KEY DEFAULT NEXTVAL('book_id_seq'),
     title TEXT NOT NULL,
-    path TEXT NOT NULL UNIQUE,
+    path TEXT NOT NULL UNIQUE,  -- relative to BOOK_PATH
+    sha256 TEXT,
     toc_ingested BOOLEAN DEFAULT FALSE,
     subjects_ingested BOOLEAN DEFAULT FALSE
 );
@@ -12,7 +13,9 @@ CREATE TABLE IF NOT EXISTS book (
 CREATE SEQUENCE IF NOT EXISTS toc_entry_id_seq;
 CREATE TABLE IF NOT EXISTS toc_entry (
     id INTEGER PRIMARY KEY DEFAULT NEXTVAL('toc_entry_id_seq'),
-    book_id INTEGER REFERENCES book(id),
+    -- no foreign keys here or on toc_entry_id: with them DuckDB refuses to
+    -- update a book's path, or to delete the entries of an edited book
+    book_id INTEGER,
     heading TEXT,
     page_number INTEGER
 );
@@ -28,7 +31,7 @@ CREATE TABLE IF NOT EXISTS subject (
 CREATE SEQUENCE IF NOT EXISTS heading_subject_id_seq;
 CREATE TABLE IF NOT EXISTS heading_subject (
     id INTEGER PRIMARY KEY DEFAULT NEXTVAL('heading_subject_id_seq'),
-    toc_entry_id INTEGER REFERENCES toc_entry(id),
+    toc_entry_id INTEGER,
     subject_id INTEGER REFERENCES subject(id)
 );
 
@@ -37,4 +40,26 @@ CREATE TABLE IF NOT EXISTS query_cache (
     query TEXT PRIMARY KEY,
     matched_subjects TEXT,
     missing_subjects TEXT
+);
+
+-- facts about the catalogue itself, such as the folder it was built from
+CREATE TABLE IF NOT EXISTS catalogue_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+
+-- files read in full with no contents page found, so they are not read again
+CREATE TABLE IF NOT EXISTS no_contents (
+    sha256 TEXT PRIMARY KEY
+);
+
+-- books added from a folder that is not the catalogue's, which therefore say
+-- nothing about where the catalogue's books are
+CREATE TABLE IF NOT EXISTS added_elsewhere (
+    book_id INTEGER PRIMARY KEY
+);
+
+-- books whose changed file had no contents page, so the old headings were kept
+CREATE TABLE IF NOT EXISTS kept_contents (
+    book_id INTEGER PRIMARY KEY
 );

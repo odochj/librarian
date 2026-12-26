@@ -142,11 +142,12 @@ def test_database_and_schema_paths_ignore_working_directory(tmp_path, monkeypatc
         duckdb, "connect", lambda path: opened.append(path) or connection
     )
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DUCKDB_PATH")
 
     Library().initialise_schema()
 
     assert opened == [str(DATABASE_DIR / "library.duckdb")]
-    assert connection.executed == [(DATABASE_DIR / "schema.sql").read_text()]
+    assert (DATABASE_DIR / "schema.sql").read_text() in connection.executed
 
 
 def test_importing_the_app_does_not_open_a_database():

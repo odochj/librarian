@@ -5,6 +5,7 @@ from librarian.entities.book import Book
 from librarian.database.library import Library
 from librarian.settings import Settings
 from librarian.llm.agent import InvalidReply
+from librarian.sources.pdf_source import UnreadableBook
 from librarian.llm.jobs import Unanswered
 from librarian.inference.book import (
     is_table_of_contents,
@@ -19,7 +20,10 @@ WORDS_PER_PAGE = 400  # conservative technical average
 
 
 class Librarian:
-    def __init__(self, library: Library | None = None):
+    def __init__(
+        self, library: Library | None = None, retry_no_contents: bool = False
+    ):
+        self.retry_no_contents = retry_no_contents
         self.library = library if library is not None else Library()
 
     # ---------- Database ----------
@@ -28,17 +32,37 @@ class Librarian:
 
     # ---------- Ingestion ----------
     
-    def ingest_book(self, book: Book) -> None:
+    def ingest_book(
+        self,
+        book: Book,
+        present: dict[str, str | None] | None = None,
+        may_replace: bool = True,
+    ) -> None:
         print(f"Extracted title: {book.title}")
-        self.library.add_book(book)
+        self.library.add_book(book, present, may_replace)
 
+        if book.left_alone:
+            return
         if book.book_id is None:
             raise RuntimeError("Book persistence failed")
 
         print(f"Checking ingestion state for book ID {book.book_id}...")
         state = self.library.get_book_state(book.book_id)
 
+        if (
+            (book.replaces or not state["toc_ingested"])
+            and not self.retry_no_contents
+            and self.library.had_no_contents(book.sha256)
+        ):
+            book.skipped = True
+            if book.replaces:
+                self.library.mark("kept_contents", book.book_id)
+            return
+
         try:
+            if book.replaces:
+                self._replace(book)
+                return
             if not state["toc_ingested"]:
                 self._ingest_toc(book)
                 if self.library.get_toc_entries(book.book_id):  # verify entries added
@@ -60,7 +84,27 @@ class Librarian:
             # Jobs mode: carry on, so the other books' jobs get queued too
             print(f"{book.title} not fully ingested yet: {error}")
 
-    def _ingest_toc(self, book: Book) -> None:
+    def _replace(self, book: Book) -> None:
+        """Read a changed file in full, then swap its contents in one step."""
+        if not book.source.is_complete():
+            raise UnreadableBook()
+        entries = self._read_toc(book)
+        self.library.record_contents(book.sha256, bool(entries))
+        if not entries:
+            self.library.mark("kept_contents", book.book_id)
+            print("Warning: no contents found in the changed file; kept the old ones.")
+            return
+        prefetch_subjects([heading for heading, _ in entries])
+        self.library.replace_contents(
+            book,
+            [
+                (heading, page, list(dict.fromkeys(infer_subjects(heading))))
+                for heading, page in entries
+            ],
+        )
+        print("Changed file read; contents replaced.")
+
+    def _read_toc(self, book: Book) -> list[tuple[str, int]]:
         in_toc = False
         entries: list[tuple[str, int]] = []
 
@@ -72,9 +116,13 @@ class Librarian:
                 if in_toc:
                     # We were in TOC, and now we are not → TOC ended
                     break
+        return entries
 
+    def _ingest_toc(self, book: Book) -> None:
         # Written only once every page has parsed, so a rerun cannot duplicate
-        if in_toc:
+        entries = self._read_toc(book)
+        self.library.record_contents(book.sha256, bool(entries))
+        if entries:
             self.library.add_toc_entries(book.book_id, entries)
 
     def _ingest_subjects(self, book_id: int) -> None:

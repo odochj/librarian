@@ -13,6 +13,12 @@ os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 # Nor a developer's exported settings, which could point at real data.
 for name in (
     "POSTGRES_URL",
+    "DUCKDB_PATH",
+    "HASH_CACHE_PATH",
+    "LIBRARIAN_PG_HOST",
+    "LIBRARIAN_PG_PORT",
+    "LIBRARIAN_PG_USER",
+    "LIBRARIAN_PG_DATABASE",
     "LLM_BASE_URL",
     "LLM_MODE",
     "LLM_WAIT",
@@ -23,6 +29,13 @@ for name in (
     "OUTPUT_DIR",
 ):
     os.environ.pop(name, None)
+
+
+@pytest.fixture(autouse=True)
+def temporary_database(tmp_path, monkeypatch):
+    """A Library() opened without a path must never reach a real catalogue."""
+    monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "default.duckdb"))
+    monkeypatch.setenv("HASH_CACHE_PATH", str(tmp_path / "hashes.json"))
 
 
 @pytest.fixture(autouse=True)
@@ -84,9 +97,11 @@ def postgres_url(admin_url):
     admin = psycopg2.connect(admin_url)
     admin.autocommit = True
     admin.cursor().execute(f"CREATE DATABASE {name}")
-    yield make_dsn(admin_url, dbname=name)
-    admin.cursor().execute(f"DROP DATABASE {name} WITH (FORCE)")
-    admin.close()
+    try:
+        yield make_dsn(admin_url, dbname=name)
+    finally:
+        admin.cursor().execute(f"DROP DATABASE {name} WITH (FORCE)")
+        admin.close()
 
 
 # Sample library: heading -> (page, subjects the mocked LLM gives it)
@@ -146,3 +161,21 @@ def sample_pdfs(make_pdf):
     late = [f"Preface {n}" for n in range(1, 22)]
     late += ["TOC Services", "TOC Registries", "Prose"]
     return [make_pdf(early, "book_one.pdf"), make_pdf(late, "book_two.pdf")]
+
+
+@pytest.fixture
+def empty_database(postgres_url):
+    with psycopg2.connect(postgres_url) as conn, conn.cursor() as cursor:
+        cursor.execute("DROP SCHEMA IF EXISTS librarian CASCADE")
+    conn.close()
+    return postgres_url
+
+
+@pytest.fixture
+def shelf(tmp_path, make_pdf):
+    """A BOOK_PATH holding two made-up books."""
+    root = tmp_path / "shelf"
+    (root / "plants").mkdir(parents=True)
+    make_pdf(["orchard"]).rename(root / "plants" / "orchard.pdf")
+    make_pdf(["lantern"]).rename(root / "lantern.pdf")
+    return root
