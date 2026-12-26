@@ -56,7 +56,10 @@ def test_postgres_url_selects_the_librarian_schema(monkeypatch, opened):
 def test_duckdb_is_the_default(monkeypatch, opened, url):
     if url is not None:
         monkeypatch.setenv("POSTGRES_URL", url)
+    monkeypatch.delenv("DUCKDB_PATH")
     monkeypatch.setattr(duckdb, "connect", lambda path: path)
+    # The stand-in cannot be queried, and a real library may be at the default
+    monkeypatch.setattr(Library, "_is_old", lambda self: False)
 
     assert str(Library().conn).endswith("library.duckdb")
     assert opened == []

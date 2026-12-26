@@ -40,7 +40,11 @@
     ;;
 
   populate-library)
-    uv run python3 src/scripts/populate_library.py
+    uv run python3 src/scripts/populate_library.py "$@"
+    ;;
+
+  import-duckdb)
+    uv run python3 src/scripts/import_duckdb.py "$@"
     ;;
 
   create-curriculum)
@@ -49,7 +53,7 @@
 
   *)
     echo "❌ Unknown command: $COMMAND"
-    echo "Usage: ./tasks [init|format|lint|typecheck|pre-commit|populate-library|create-curriculum]"
+    echo "Usage: ./tasks [init|format|lint|typecheck|pre-commit|populate-library|create-curriculum|import-duckdb]"
     exit 1
     ;;
 esac

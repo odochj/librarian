@@ -161,10 +161,17 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 
-# duckdb
-**/*.duckdb
-library.duckdb
+# duckdb: the library holds book titles and file paths (also .wal and .tmp)
+**/*.duckdb*
+*.pre-002.bak*
+*.upgrading-*
+
+# reading plans name the books too
+output/
 
 *.DS_Store
 
 output/*
+
+# this machine's book hashes, by file name
+**/.sha256-cache.json*

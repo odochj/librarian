@@ -40,9 +40,10 @@ class JobQueue:
                 "Error: LLM_MODE=jobs needs the home-jobs package (extra 'jobs')."
             ) from error
         settings = Settings()
-        if not settings.postgres_url:
+        postgres_url = settings.database_url()
+        if not postgres_url:
             raise SystemExit("Error: LLM_MODE=jobs needs POSTGRES_URL.")
-        self.client = JobClient.connect(settings.postgres_url, worker_id="librarian")
+        self.client = JobClient.connect(postgres_url, worker_id="librarian")
         self.dedupe_key = dedupe_key
         self.wait_seconds = settings.llm_wait
         self.deadline: float | None = None  # shared by every wait in the run
